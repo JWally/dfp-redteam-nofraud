@@ -1,0 +1,20 @@
+{
+  "mode": "mint",
+  "tampered": 0,
+  "sent": [
+    {
+      "orig": 9284,
+      "tampered": false
+    }
+  ],
+  "respLog": [
+    {
+      "status": 200,
+      "body": ";01a19ccd-ff64-799e-84f2-e9ea8bae4a98:78103c4c0912b12b91df779d66be177ff572eb1d"
+    }
+  ],
+  "state": {
+    "cookie": "01a19ccd-ff64-799e-84f2-e9ea8bae4a98:78103c4c0912b12b91df779d66be177ff572eb1d",
+    "localStorage": "01a19ccd-ff64-799e-84f2-e9ea8bae4a98:78103c4c0912b12b91df779d66be177ff572eb1d"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "mode": "reject",
+  "tampered": 0,
+  "sent": [
+    {
+      "orig": 9284,
+      "tampered": false
+    }
+  ],
+  "respLog": [
+    {
+      "status": 200,
+      "body": ";01a19cd0-5ea1-7222-b165-43a6fb43480a:b00643ed7ba389942ae31efadca486e12e06c384"
+    }
+  ],
+  "state": {
+    "cookie": "01a19cd0-5ea1-7222-b165-43a6fb43480a:b00643ed7ba389942ae31efadca486e12e06c384",
+    "localStorage": "01a19cd0-5ea1-7222-b165-43a6fb43480a:b00643ed7ba389942ae31efadca486e12e06c384"
+  }
+}

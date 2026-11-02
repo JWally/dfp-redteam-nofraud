@@ -77,3 +77,8 @@ webdriver/UA/screen/fonts/hashes mid-flight is accepted (200).
   values are readable either way).
 - Server-side scoring/decisioning (pass/fail/review) was not assessed (needs
   merchant API keys).
+
+## Live deployments (2026-11-02)
+
+Real merchant deployments found via public urlscan.io search + page fetches —
+see [`LIVE_DEPLOYMENTS_2026_11_02.md`](LIVE_DEPLOYMENTS_2026_11_02.md).

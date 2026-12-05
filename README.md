@@ -1,6 +1,6 @@
 # NoFraud Device JavaScript
 
-NoFraud's device sensor is an 18 KB *minified-but-not-obfuscated* script that ships a single 9,132-byte **plaintext JSON** fingerprint — `navigator.webdriver` included, in the clear — to `d-ipv4.mmapiws.com/ant_squire`. The sharpest surprise: identity is **server-issued and replayable but not forgeable** — present a stolen `__mmapiwsid` and the server echoes it verbatim; present garbage and it quietly reissues a fresh one. The whole payload is also fully tamperable mid-flight and still returns 200.
+NoFraud's device sensor is an 18 KB *minified-but-not-obfuscated* script that ships a single 9,132-byte **plaintext JSON** fingerprint — `navigator.webdriver` included, in the clear — to `d-ipv4.mmapiws.com/ant_squire`. The sharpest surprise: identity is **server-issued and replayable but not forgeable** — present a stolen `__mmapiwsid` and the server echoes it verbatim; present garbage and it quietly reissues a fresh one. The whole payload is also fully tamperable mid-flight and still returns 200. And underneath the plaintext sits a **~40-entry capability fingerprint** (USB/HID/Serial/XR/MIDI/EME/WebGPU/Privacy-Sandbox/MDM) plus a **hardcoded ~100-name emulator/toolbar blocklist** — a far sharper anti-detect surface than the "79 props" headline suggests.
 
 ---
 
@@ -27,7 +27,7 @@ The merchant page sets `nofraud_user_id = "<5-digit account id>"` and injects:
 <script src="//api.nofraud.com/js/device.js"></script>
 ```
 
-`api.nofraud.com/js/device.js` **302s** to `services.nofraud.com/js/device.js` (18,418 bytes, minified, **not** obfuscated). The script is self-contained: it reads its config from `window.__mmapiws` (defaults: apiHost `d-ipv6.mmapiws.com`, endpoint `/ant_squire`) and kicks off once `document.body` is available.
+`api.nofraud.com/js/device.js` **302s** to `services.nofraud.com/js/device.js` (18,418 bytes, minified, **not** obfuscated). The script is self-contained: it reads its config from `window.__mmapiws` (defaults: apiHost `d-ipv6.mmapiws.com`, endpoint `/ant_squire`) and kicks off once `document.body` is available. No WASM, no PoW, no anti-debug, no VM, no anti-hook, no bundled third-party defenses — MurmurHash3 is the only crypto in the file.
 
 The wire is one request: a raw JSON `POST` (`credentials: include`) to `https://d-ipv<4|6>.mmapiws.com/ant_squire`. The endpoint host is configurable via `window.__mmapiws.apiHost`; the default is the IPv6 host, the captured run hit the IPv4 host.
 
@@ -57,7 +57,7 @@ The chokepoint is the `ant_squire` POST itself — there is no cipher boundary t
   Server responded **200** and completed the flow (fresh id issued) — the collector accepts a tampered fingerprint.
 - **Spoof / Reject** — pre-seed `__mmapiwsid` with either a stolen `<uuid>:<sha1>` or a garbage-but-well-formed pair and observe the response.
 
-What stayed opaque: the MurmurHash3 canvas/WebGL hashes were not inverted (not needed — the wire values are readable either way), and the server-side scoring/decisioning was not assessed.
+What stayed opaque: the MurmurHash3 canvas/WebGL hashes were not inverted (not needed — the wire values are readable either way), and the server-side scoring/decisioning was not assessed. A second, extra-deep static pass over the beautified bundle (`artifacts/device.beautified.js`) and the captured payload (`artifacts/ant_squire-payload-plaintext.json`) filled in the *shape* of the sensor — the capability surface, the blocklist, the iframe traps — without needing to invert a single hash.
 
 ---
 
@@ -67,18 +67,26 @@ The full 9,132-byte body (`artifacts/ant_squire-payload-plaintext.json`) is the 
 
 | section | content |
 |---|---|
-| `navigator` | full enumeration (79 props incl. `webdriver`, `deviceMemory`, `hardwareConcurrency`, `connection`, `gamepads`, `keyboard.layoutMap`, `mediaDevices`) |
+| `navigator` | full enumeration (79 props incl. `webdriver`, `deviceMemory`, `hardwareConcurrency`, `connection`, `gamepads`, `keyboard.layoutMap`, `mediaDevices`) **plus a ~40-entry `enumerationOrder` capability map** (see below) |
 | `screen` | full enumeration (width/height/colorDepth/pixelDepth/… + `enumerationOrder`) |
-| `canvas` | `2dHash` (MurmurHash3 of 2D canvas `toDataURL`) + `webgl.{extensions[35], hash}` |
+| `canvas` | `2dHash` (MurmurHash3 of 2D canvas `toDataURL`) + `webgl.{extensions[35], hash}` — extension list **includes `WEBGL_debug_renderer_info` + `WEBGL_debug_shaders`** |
 | `fonts.css` | Lalit-Patel-style installed-font probe results |
-| `math` | 17 Math functions × multiple inputs (precision fingerprints) |
+| `math` | 17 Math functions × multiple inputs (precision fingerprints; `±Infinity` normalized to strings) |
 | `codecs` | audio/video canPlayType matrix (11 entries) |
-| `systemColors` | 28 CSS system colors (probed in an offscreen iframe) |
-| `speechSynthesis` | voices (top 20); `battery` (charging/level); `plugins` (full); `touchInput` |
-| misc | `deviceTime`, `documentUrl`, `timezoneOffset`, `hasGPC`, `heapSizeLimit`, `applePay`, `rects` |
+| `systemColors` | 28 CSS system colors (probed in a `srcdoc` offscreen iframe) |
+| `speechSynthesis` | voices (top 20 — **empty in the capture**, a headless tell); `battery` (charging/level); `plugins` (checked against a hardcoded blocklist); `touchInput` (triple-check) |
+| misc | `deviceTime`, `documentUrl`, `timezoneOffset`, `hasGPC`, `heapSizeLimit` (Chrome-only `performance.memory`), `applePay`, `rects` (iframe geometry) |
 | `storedIds` | `__mmapiwsid` read from cookie + localStorage + IndexedDB |
 
 The automation flag ships **in the clear** (`navigator.webdriver: false`). Only the canvas/WebGL hashes are MurmurHash3; everything else is raw.
+
+**The capability surface (the richest tell).** `navigator.enumerationOrder` isn't a property dump — it walks the modern privacy/anti-fraud API set: `usb`, `hid`, `serial`, `xr`, `requestMIDIAccess`, `requestMediaKeySystemAccess`, `gpu`, `devicePosture`, `storageBuckets`, `runAdAuction`, `canLoadAdAuctionFencedFrame`, `createAuctionNonce`, `clearOriginJoinedAdInterestGroups`, `protectedAudience`, `credentials`, `keyboard`, `managed`, `serviceWorker`, `virtualKeyboard`, `wakeLock`, `userAgentData`, `locks`, `storage`, `login`, `ink`, `mediaCapabilities`, `permissions`, `mediaSession`, `presentation`, `adAuctionComponents`, `getBattery`, `getUserMedia`, `requestMediaKeySystemAccess`, `setAppBadge`/`clearAppBadge`, `webkitGetUserMedia`, and more. That's a **presence/absence fingerprint of ~40 exotic APIs** — USB/HID/Serial/XR/MIDI/EME/WebGPU/Privacy-Sandbox/MDM — a far sharper headless/VM/emulator signal than UA or screen. `devicePosture` is a managed-device/MDM tell; `windowControlsOverlay` is a PWA/installed-app tell; `javaEnabled` is a legacy tell that's near-always `false` on modern browsers (a `true` is a screaming anomaly); `sendBeacon` and `vibrate` fingerprint transport and haptic capability.
+
+**The blocklist (the biggest missed signal).** `plugins` is *not* a live enumeration — the script ships a hardcoded ~100-name toolbar/emulator blocklist (`BlueStacks Install Detector`, `BitCometAgent`, `Babylon ToolBar`, `Citrix ICA Client`, `Alipay Security Control 3`, `Alawar NPAPI utils`, `AdobeExManCCDetect`, `Bitdefender QuickScan`, `Battlelog Game Launcher`, …) and checks the live plugin list against it. In the capture `plugins` was `[]` (headless Chromium), so the blocklist fired as a *negative* signal — absence of known-bad plugins — rather than a positive hit.
+
+**The iframe traps.** `systemColors` and `rects` both run inside an offscreen iframe built with `e.srcdoc="<!doctype html><html><head></head><body></body></html>"` — a fresh, script-less document. The script reads it via `e.contentDocument || e.contentWindow?.document`, so a hooked `contentWindow` getter is silently bypassed through the `contentDocument` fallback. `rects` is `getBoundingClientRect` geometry fingerprinting inside that iframe (`get rect for rect-${i}`), not just element presence.
+
+**The spoof-resistant probes.** `touchInput` is a triple-check — `navigator.maxTouchPoints>0 || "ontouchstart" in window || matchMedia("(-webkit-touch-enabled),(-moz-touch-enabled),(-o-touch-enabled),(-ms-touch-enabled)")` — a vendor-prefixed fallback chain that's hard to spoof cleanly. `heapSizeLimit` reads `performance.memory.jsHeapSizeLimit` (Chrome-only; absent → `0`, a headless/Firefox tell). `math` stringifies `±Infinity`, catching V8-vs-JSC-vs-SpiderMonkey engine differences. And `WEBGL_debug_renderer_info` in the extension list means the backend can unmask the real GPU vendor/renderer string — defeating a spoofed `webgl.hash` alone. `requestMediaKeySystemAccess` (EME/DRM) + `mediaCapabilities` + `enumerateDevices` (`["audiooutput"]`) add a DRM/audio-device fingerprint.
 
 **Identity behavior (the interesting part):**
 
@@ -90,13 +98,23 @@ The automation flag ships **in the clear** (`navigator.webdriver: false`). Only 
 ## Quirks & Novelties
 
 - **`navigator.webdriver` in the clear.** No hashing, no encoding — the automation flag rides the wire as a literal boolean. The single most damning tell is also the easiest to read.
+- **A ~40-entry capability fingerprint, not a property dump.** `enumerationOrder` maps USB/HID/Serial/XR/MIDI/EME/WebGPU/Privacy-Sandbox/Device-Posture presence — the sharpest headless/VM/emulator tell in the file, and the one the "79 props" headline hides.
+- **A hardcoded ~100-name emulator/toolbar blocklist.** `BlueStacks Install Detector`, `BitCometAgent`, `Babylon ToolBar`, `Citrix ICA Client`, `Alipay Security Control 3`, `Alawar NPAPI utils`, `AdobeExManCCDetect` — a named anti-detect detector, not a generic plugin dump.
+- **`srcdoc` iframe with a `contentWindow`/`contentDocument` fallback.** The color and geometry probes run in a fresh script-less document, and a hooked `contentWindow` getter is silently bypassed via the `contentDocument` fallback — a cross-realm trap.
+- **`rects` is geometry fingerprinting.** `getBoundingClientRect` measurements inside that iframe (`get rect for rect-${i}`), not just element presence.
+- **`touchInput` is a triple-check.** `maxTouchPoints` + `ontouchstart` + vendor-prefixed `matchMedia` — a spoof-resistant touch tell.
+- **`heapSizeLimit` is Chrome-only.** `performance.memory.jsHeapSizeLimit`, absent → `0` — a headless/Firefox tell.
+- **`math` normalizes `±Infinity` to strings.** An engine-precision fingerprint that catches V8 vs JSC vs SpiderMonkey.
+- **`WEBGL_debug_renderer_info` in the extension list.** The backend can unmask the real GPU vendor/renderer, defeating a spoofed `webgl.hash` alone.
+- **DRM/EME + audio-device probes.** `requestMediaKeySystemAccess`, `mediaCapabilities`, and `enumerateDevices` (`["audiooutput"]`) — a real-vs-emulated tell.
+- **MDM/PWA/legacy/transport/haptic tells.** `devicePosture`, `windowControlsOverlay`, `javaEnabled`, `sendBeacon`, `vibrate` all enumerated.
+- **Empty `speechSynthesis.voices` and empty `plugins` in the capture.** Both are headless tells the payload quietly records.
 - **Server-issued identity with a SHA-1 checksum.** The `<uuid>:<sha1>` pair is validated server-side, so replay works but forgery doesn't. A clean split: *impersonation yes, minting no.*
 - **Triple-persisted id.** `__mmapiwsid` lives in a cookie, localStorage, *and* IndexedDB (`__mmapiwsDb`/`StoredId`) — three places to read, three places to seed.
 - **Configurable collector host.** `window.__mmapiws.apiHost` lets the endpoint be redirected; the default is the IPv6 host, the capture hit IPv4.
-- **Offscreen-iframe color probe.** `systemColors` reads 28 CSS system colors inside an offscreen iframe — a cheap, iframe-isolated environment tell.
 - **`enumerationOrder` on `screen`.** The script records the *order* properties were enumerated, not just their values — a subtle property-order fingerprint.
 - **`keyboard.layoutMap` and `gamepads`.** Full navigator enumeration reaches into keyboard layout and connected gamepads, well beyond the usual UA/screen/timezone trio.
-- **Minified, not obfuscated.** 18 KB of readable, beautifiable code — the whole sensor is auditable in an afternoon.
+- **Minified, not obfuscated.** 18 KB of readable, beautifiable code — the whole sensor is auditable in an afternoon. MurmurHash3 is the only crypto; no WASM, no PoW, no anti-debug, no VM, no anti-hook.
 
 ---
 
@@ -105,11 +123,13 @@ The automation flag ships **in the clear** (`navigator.webdriver: false`). Only 
 **Copy:**
 - The lightweight-order-triage pattern for SMB flows — minimal latency, minimal sensor footprint, decision driven by order + customer data server-to-server.
 - Server-issued, checksum-validated identity: replay-resistant against forgery even though the payload is plaintext.
+- A genuinely rich capability surface hiding under a plaintext wire — the ~40-entry API-presence map and the ~100-name emulator blocklist are cheap, high-signal anti-detect tells worth borrowing.
 
 **Avoid:**
 - Treating a minimal sensor as a device-integrity control — the payload is fully tamperable and `webdriver` ships in the clear.
 - Relying on client-asserted session context with no observed server recomputation.
 - Assuming an opaque decision is a strong one — the decision logic is simply not visible from the sensor.
+- Trusting a spoofed `webgl.hash` alone — `WEBGL_debug_renderer_info` lets the backend unmask the real GPU.
 
 **Assessment (from the break writeup):** Crypto-RE **0.5** — no encryption, no signature on the wire; the only non-reversible values are MurmurHash3 canvas/WebGL hashes (hashes of inputs, not secrets). Resistance **~35–40** — the rawest, most readable wire of the batch; fully tamperable; identity replayable (spoof) but not forgeable (server-issued + SHA-1 validated). The moat is server-side id validation plus NoFraud's pass/fail/review decisioning, which was not assessed.
 

@@ -89,3 +89,7 @@ collector accepts a tampered fingerprint.
 
 Public sample account id only; no customer/prod traffic; findings stated
 honestly, never overstated.
+
+---
+
+> **2026-12-05 Deep Static RE Addendum:** Follow-up full-bundle static unpacking and re-validation findings are documented in [DEEP_STATIC_RE_2026_12_05.md](DEEP_STATIC_RE_2026_12_05.md) and integrated into [README.md](README.md).

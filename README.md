@@ -247,3 +247,4 @@ Live deployments observed: `lovefromjanet.com`, `zeitbike.com`, `medshop.com`, `
 - MurmurHash3 canvas/webgl hashes were not inverted (not needed — the wire values are readable either way).
 - Server-side scoring/decisioning (pass/fail/review) was not assessed (needs merchant API keys).
 - Scope note: public sample account id only; findings stated honestly, never overstated.
+- **Deep static RE companion (2026-12-05):** [`DEEP_STATIC_RE_2026_12_05.md`](DEEP_STATIC_RE_2026_12_05.md)
